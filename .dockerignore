@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-desktop
+release-windows
+release-macos
+data
+.git
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+__pycache__

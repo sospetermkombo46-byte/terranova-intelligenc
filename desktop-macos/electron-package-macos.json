@@ -1,0 +1,36 @@
+{
+  "name": "terranova-intelligence-macos",
+  "version": "4.2.0",
+  "description": "TerraNova Intelligence™ — Standalone Zero-Host macOS Desktop GIS Application",
+  "main": "desktop-windows/electron-main.cjs",
+  "build": {
+    "appId": "com.terranova.intelligence.desktop",
+    "productName": "TerraNova Intelligence",
+    "copyright": "Copyright © 2026 TerraNova Intelligence (Sospeter Mkombo)",
+    "directories": {
+      "output": "release-macos"
+    },
+    "asar": true,
+    "files": [
+      "desktop-windows/electron-main.cjs",
+      "desktop-windows/preload.cjs",
+      "desktop-windows/splash.html",
+      "public/pwa-512x512.png",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      { "from": "dist", "to": "dist" },
+      { "from": "dist-desktop/server.cjs", "to": "server/server.cjs" },
+      { "from": "desktop-windows/LICENSE.txt", "to": "LICENSE.txt" }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "public/pwa-512x512.png",
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "zip", "arch": ["arm64", "x64"] }
+      ]
+    }
+  }
+}

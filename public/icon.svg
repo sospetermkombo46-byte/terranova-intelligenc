@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="tnBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#072620"/>
+      <stop offset="55%" stop-color="#0B352D"/>
+      <stop offset="100%" stop-color="#0A2540"/>
+    </linearGradient>
+    <linearGradient id="tnStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#tnBg)"/>
+  <circle cx="256" cy="256" r="172" fill="none" stroke="url(#tnStroke)" stroke-width="10"/>
+  <ellipse cx="256" cy="256" rx="92" ry="172" fill="none" stroke="url(#tnStroke)" stroke-width="7" opacity="0.8"/>
+  <ellipse cx="256" cy="256" rx="172" ry="72" fill="none" stroke="url(#tnStroke)" stroke-width="7" opacity="0.65"/>
+  <line x1="84" y1="256" x2="428" y2="256" stroke="url(#tnStroke)" stroke-width="7" opacity="0.85"/>
+  <line x1="256" y1="84" x2="256" y2="428" stroke="url(#tnStroke)" stroke-width="7" opacity="0.85"/>
+  <polygon points="256,120 278,234 392,256 278,278 256,392 234,278 120,256 234,234" fill="#072620" stroke="url(#tnStroke)" stroke-width="9" stroke-linejoin="round"/>
+  <polygon points="354,158 274,274 158,354 238,238" fill="url(#tnStroke)" stroke="#E0F2FE" stroke-width="6" stroke-linejoin="round"/>
+</svg>

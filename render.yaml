@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: terranova-intelligence
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npm run build && node desktop-windows/bundle-server.mjs
+    startCommand: NODE_ENV=production node dist-desktop/server.cjs
+    healthCheckPath: /api/auth/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GRMAS_HOST
+        value: 0.0.0.0
+      - key: GRMAS_DATA_DIR
+        value: /var/data/terranova
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+    disk:
+      name: terranova-gis-vault
+      mountPath: /var/data/terranova
+      sizeGB: 5

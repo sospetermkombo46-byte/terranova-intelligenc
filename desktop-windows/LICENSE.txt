@@ -1,0 +1,25 @@
+TerraNova Intelligence™ — Desktop GIS & Environmental Risk Intelligence
+Copyright (c) 2026 Sospeter Mkombo. All rights reserved.
+
+END-USER SOFTWARE LICENSE (STANDALONE PC DESKTOP EDITION)
+
+1. Standalone Local Operation
+   This desktop application installs and executes entirely on your local
+   Windows PC using a private 127.0.0.1 loopback engine. No external cloud
+   hosting or remote server is required to operate GIS mapping, polygon
+   digitizing, shapefile storage, EUDR compliance, 3D terrain visualization,
+   field operations, or encrypted local vault backups.
+
+2. Data Ownership & Privacy
+   All spatial layers, project assessments, waypoints, and encrypted vault
+   backups are stored locally on your machine under:
+   %LOCALAPPDATA%\TerraNova Intelligence\data
+
+3. Authorized Distribution
+   Distribution, resale, or reverse engineering of this software without
+   written authorization from the Founder Administrator (Sospeter Mkombo)
+   is strictly prohibited.
+
+4. Warranty Disclaimer
+   This software is provided "AS IS" for environmental GIS analysis,
+   conservation planning, and decision support.

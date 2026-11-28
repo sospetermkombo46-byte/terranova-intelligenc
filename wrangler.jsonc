@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "terranova-intelligenc",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2025-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "node cloudflare/build-assets.mjs"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true
+  }
+  // Optional: Bind a Cloudflare KV namespace for persistent cloud JSON storage:
+  // "kv_namespaces": [
+  //   { "binding": "TERRANOVA_KV", "id": "YOUR_KV_NAMESPACE_ID" }
+  // ]
+  // Optional Worker Secrets (set via Cloudflare Dashboard or `npx wrangler secret put`):
+  // - SESSION_SECRET (32+ char random string for stateless edge auth tokens)
+  // - GEMINI_API_KEY (enables AI Studio Insights, Chat & PPT Writer on Cloudflare)
+  // - BACKEND_ORIGIN (optional URL of a persistent Render/Fly.io/Docker server)
+}

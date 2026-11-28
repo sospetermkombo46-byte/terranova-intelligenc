@@ -1,0 +1,75 @@
+{
+  "name": "terranova-intelligence-windows",
+  "version": "4.3.0",
+  "description": "TerraNova Intelligence™ — Standalone Zero-Host Windows Environmental GIS & Risk Intelligence Desktop App (QGIS-Style)",
+  "main": "desktop-windows/electron-main.cjs",
+  "scripts": {
+    "desktop:bundle-server": "node desktop-windows/bundle-server.mjs",
+    "desktop:dev": "npm run build && node desktop-windows/bundle-server.mjs && electron .",
+    "desktop:dir": "npm run build && node desktop-windows/bundle-server.mjs && electron-builder --config desktop-windows/electron-package.json --win dir",
+    "desktop:build": "npm run build && node desktop-windows/bundle-server.mjs && electron-builder --config desktop-windows/electron-package.json --win dir portable"
+  },
+  "build": {
+    "appId": "com.terranova.intelligence.desktop",
+    "productName": "TerraNova Intelligence",
+    "copyright": "Copyright © 2026 TerraNova Intelligence (Sospeter Mkombo)",
+    "npmRebuild": false,
+    "forceCodeSigning": false,
+    "extraMetadata": {
+      "main": "desktop-windows/electron-main.cjs",
+      "version": "4.3.0"
+    },
+    "directories": {
+      "output": "release-windows"
+    },
+    "asar": true,
+    "files": [
+      "desktop-windows/electron-main.cjs",
+      "desktop-windows/preload.cjs",
+      "desktop-windows/splash.html",
+      "desktop-windows/terranova.ico",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "dist",
+        "to": "dist"
+      },
+      {
+        "from": "dist-desktop/server.cjs",
+        "to": "server/server.cjs"
+      },
+      {
+        "from": "firebase-applet-config.json",
+        "to": "firebase-applet-config.json"
+      },
+      {
+        "from": "firebase.json",
+        "to": "firebase.json"
+      },
+      {
+        "from": ".firebaserc",
+        "to": ".firebaserc"
+      },
+      {
+        "from": "firestore.rules",
+        "to": "firestore.rules"
+      },
+      {
+        "from": "desktop-windows/LICENSE.txt",
+        "to": "LICENSE.txt"
+      }
+    ],
+    "win": {
+      "target": [
+        { "target": "dir", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "desktop-windows/terranova.ico",
+      "signAndEditExecutable": false,
+      "requestedExecutionLevel": "asInvoker",
+      "artifactName": "TerraNova_Intelligence_${version}_Portable_x64.${ext}"
+    }
+  }
+}

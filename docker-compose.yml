@@ -1,0 +1,21 @@
+services:
+  terranova-gis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: terranova-intelligence
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      GRMAS_HOST: 0.0.0.0
+      GRMAS_DATA_DIR: /app/data
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+    volumes:
+      - terranova_data:/app/data
+
+volumes:
+  terranova_data:

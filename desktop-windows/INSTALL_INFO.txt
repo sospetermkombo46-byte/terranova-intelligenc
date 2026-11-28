@@ -1,0 +1,23 @@
+TerraNova Intelligence™ Desktop GIS (64-bit Windows)
+====================================================
+Zero-Host Standalone PC Installation (QGIS-Style Desktop Workstation)
+
+What this installer sets up on your PC:
+- Native Windows Desktop Application ("TerraNova Intelligence.exe")
+- Self-contained local GIS engine (runs privately on 127.0.0.1 — NO web host,
+  NO external server, NO Node.js or Python installation required)
+- Dedicated Desktop shortcut and Start Menu folder
+- Optional spatial file associations (.geojson, .kml, .gpx, .tnbackup)
+- Private local GIS Data Vault at:
+    %LOCALAPPDATA%\TerraNova Intelligence\data
+- Local GIS Projects folder at:
+    Documents\TerraNova GIS Projects
+
+Offline & Privacy Guarantee:
+- Works fully offline on your PC with zero LAN exposure.
+- Online basemaps or weather lookups are strictly optional and controlled
+  inside the workstation's Online/Offline switch.
+- Optional AI features can be enabled locally by placing a .env file with
+  GEMINI_API_KEY inside your Local GIS Data Vault folder.
+
+Click Next to continue installing TerraNova Intelligence™ on your PC.

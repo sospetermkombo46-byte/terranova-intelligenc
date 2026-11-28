@@ -1,0 +1,591 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped Admin (verified operator email — zero DB reads, safe for list gates)
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sospetermkombo46@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLatLon(lat, lon) {
+      return lat is number && lon is number && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidHttpsUrl(url, minLen, maxLen) {
+      return url is string && url.size() >= minLen && url.size() <= maxLen && url.matches('^https://.*$');
+    }
+
+    // Master Gate: verify parent workspace exists and belongs to the authenticated user
+    function isWorkspaceOwner(workspaceId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function isWorkspaceOwnerOrAdmin(workspaceId) {
+      return isAdmin() || isWorkspaceOwner(workspaceId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 2/4: Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        isValidOptionalString(data, 'photoURL', 512) &&
+        data.role in ['analyst', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidRiskWeights(w) {
+      return w is map &&
+        w.keys().hasAll([
+          'floodRisk',
+          'droughtRisk',
+          'forestDegradation',
+          'agriculturalVulnerability',
+          'waterStress',
+          'protectedAreaPressure'
+        ]) &&
+        w.keys().hasOnly([
+          'floodRisk',
+          'droughtRisk',
+          'forestDegradation',
+          'agriculturalVulnerability',
+          'waterStress',
+          'protectedAreaPressure'
+        ]) &&
+        w.floodRisk is number && w.floodRisk >= 0 && w.floodRisk <= 100 &&
+        w.droughtRisk is number && w.droughtRisk >= 0 && w.droughtRisk <= 100 &&
+        w.forestDegradation is number && w.forestDegradation >= 0 && w.forestDegradation <= 100 &&
+        w.agriculturalVulnerability is number && w.agriculturalVulnerability >= 0 && w.agriculturalVulnerability <= 100 &&
+        w.waterStress is number && w.waterStress >= 0 && w.waterStress <= 100 &&
+        w.protectedAreaPressure is number && w.protectedAreaPressure >= 0 && w.protectedAreaPressure <= 100;
+    }
+
+    function isValidRiskThresholds(t) {
+      return t is map &&
+        t.keys().hasAll(['moderateMin', 'highMin', 'criticalMin']) &&
+        t.keys().hasOnly(['moderateMin', 'highMin', 'criticalMin']) &&
+        t.moderateMin is number && t.moderateMin >= 0 && t.moderateMin <= 100 &&
+        t.highMin is number && t.highMin >= t.moderateMin && t.highMin <= 100 &&
+        t.criticalMin is number && t.criticalMin >= t.highMin && t.criticalMin <= 100;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'onlineMode',
+          'status',
+          'riskWeights',
+          'riskThresholds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'onlineMode',
+          'status',
+          'riskWeights',
+          'riskThresholds',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.onlineMode is bool &&
+        data.status in ['active', 'archived'] &&
+        isValidRiskWeights(data.riskWeights) &&
+        isValidRiskThresholds(data.riskThresholds) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWaypoint(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'workspaceId',
+          'name',
+          'category',
+          'lat',
+          'lon',
+          'districtName',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'workspaceId',
+          'name',
+          'category',
+          'lat',
+          'lon',
+          'districtName',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        isValidLatLon(data.lat, data.lon) &&
+        data.districtName is string && data.districtName.size() >= 1 && data.districtName.size() <= 120 &&
+        isValidOptionalString(data, 'notes', 1000) &&
+        data.status in ['active', 'verified', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'workspaceId',
+          'name',
+          'sector',
+          'lat',
+          'lon',
+          'bufferKm',
+          'riskScore',
+          'riskLevel',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'workspaceId',
+          'name',
+          'sector',
+          'lat',
+          'lon',
+          'bufferKm',
+          'riskScore',
+          'riskLevel',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 80 &&
+        isValidLatLon(data.lat, data.lon) &&
+        data.bufferKm is number && data.bufferKm >= 0 && data.bufferKm <= 250 &&
+        data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100 &&
+        data.riskLevel in ['Low', 'Moderate', 'High', 'Critical'] &&
+        data.status in ['draft', 'active', 'completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFieldOp(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'workspaceId',
+          'title',
+          'operationType',
+          'districtName',
+          'lat',
+          'lon',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'workspaceId',
+          'title',
+          'operationType',
+          'districtName',
+          'lat',
+          'lon',
+          'notes',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.operationType is string && data.operationType.size() >= 1 && data.operationType.size() <= 80 &&
+        data.districtName is string && data.districtName.size() >= 1 && data.districtName.size() <= 120 &&
+        isValidLatLon(data.lat, data.lon) &&
+        isValidOptionalString(data, 'notes', 1000) &&
+        data.status in ['planned', 'in-progress', 'completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAoiLink(data, workspaceId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'workspaceId',
+          'areaId',
+          'areaName',
+          'kind',
+          'title',
+          'url',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'workspaceId',
+          'areaId',
+          'areaName',
+          'kind',
+          'title',
+          'url',
+          'embedUrl',
+          'thumbnailUrl',
+          'caption',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceId == workspaceId &&
+        isValidId(data.areaId) &&
+        data.areaId.size() <= 120 &&
+        data.areaName is string && data.areaName.size() >= 1 && data.areaName.size() <= 160 &&
+        data.kind in ['photo', 'video'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isValidHttpsUrl(data.url, 10, 1000) &&
+        (!('embedUrl' in data) || isValidHttpsUrl(data.embedUrl, 10, 1000)) &&
+        (!('thumbnailUrl' in data) || isValidHttpsUrl(data.thumbnailUrl, 10, 1000)) &&
+        isValidOptionalString(data, 'caption', 600) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection 1: /users/{userId} (PII Strictly Isolated)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && incoming().role == 'analyst' && incoming().email == request.auth.token.email) ||
+          isAdmin()
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'updatedAt'])) ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection 2: /admins/{userId} (Trusted RBAC Registry)
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidAdminRecord(incoming(), userId) &&
+        incoming().grantedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidAdminRecord(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().grantedAt == existing().grantedAt &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection 3: /workspaces/{workspaceId} (Master Source of Truth)
+    // -------------------------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'onlineMode', 'status', 'riskWeights', 'riskThresholds', 'updatedAt'])) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'archived' &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'onlineMode', 'riskWeights', 'riskThresholds', 'updatedAt']) ||
+              (incoming().status == 'archived' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(workspaceId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // -----------------------------------------------------------------------
+      // Subcollection 3a: /workspaces/{workspaceId}/waypoints/{waypointId}
+      // -----------------------------------------------------------------------
+      match /waypoints/{waypointId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(waypointId) && isWorkspaceOwnerOrAdmin(workspaceId);
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(waypointId) &&
+          isValidWaypoint(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(waypointId) &&
+          isValidWaypoint(incoming(), workspaceId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId) &&
+          (
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'lat', 'lon', 'districtName', 'notes', 'status', 'updatedAt'])) ||
+            (
+              existing().ownerId == request.auth.uid &&
+              existing().status != 'archived' &&
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'lat', 'lon', 'districtName', 'notes', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(waypointId) &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection 3b: /workspaces/{workspaceId}/projects/{projectId}
+      // -----------------------------------------------------------------------
+      match /projects/{projectId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(projectId) && isWorkspaceOwnerOrAdmin(workspaceId);
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(projectId) &&
+          isValidProject(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(projectId) &&
+          isValidProject(incoming(), workspaceId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId) &&
+          (
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sector', 'lat', 'lon', 'bufferKm', 'riskScore', 'riskLevel', 'status', 'updatedAt'])) ||
+            (
+              existing().ownerId == request.auth.uid &&
+              existing().status != 'completed' &&
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sector', 'lat', 'lon', 'bufferKm', 'riskScore', 'riskLevel', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(projectId) &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection 3c: /workspaces/{workspaceId}/fieldOps/{operationId}
+      // -----------------------------------------------------------------------
+      match /fieldOps/{operationId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(operationId) && isWorkspaceOwnerOrAdmin(workspaceId);
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(operationId) &&
+          isValidFieldOp(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(operationId) &&
+          isValidFieldOp(incoming(), workspaceId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId) &&
+          (
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'operationType', 'districtName', 'lat', 'lon', 'notes', 'status', 'updatedAt'])) ||
+            (
+              existing().ownerId == request.auth.uid &&
+              existing().status != 'completed' &&
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['title', 'operationType', 'districtName', 'lat', 'lon', 'notes', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(operationId) &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection 3d: /workspaces/{workspaceId}/aoiLinks/{linkId}
+      // -----------------------------------------------------------------------
+      match /aoiLinks/{linkId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(linkId) && isWorkspaceOwnerOrAdmin(workspaceId);
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(linkId) &&
+          isValidAoiLink(incoming(), workspaceId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(linkId) &&
+          isValidAoiLink(incoming(), workspaceId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().areaId == existing().areaId &&
+          incoming().kind == existing().kind &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isWorkspaceOwnerOrAdmin(workspaceId) &&
+          (
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'thumbnailUrl', 'embedUrl', 'updatedAt'])) ||
+            (
+              existing().ownerId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'thumbnailUrl', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(linkId) &&
+          isWorkspaceOwnerOrAdmin(workspaceId);
+      }
+    }
+  }
+}

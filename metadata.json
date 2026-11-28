@@ -1,0 +1,8 @@
+{
+  "name": "Remix TerraNova Intelligence™ — Environmental GIS \u0026 Risk Intelligence",
+  "description": "TerraNova Intelligence™ Founded by Sospeter Mkombo — Transforming geographic data into environmental intelligence, predictive risk insights, and strategic decisions across Tanzania\u0027s forests, watersheds, and protected landscapes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
